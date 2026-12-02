@@ -14,7 +14,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 /** Services required before the thread routes can be mounted. */
-export const inject = ['webServer', 'connection']
+export const inject = ['webServer', 'connection', 'llm', 'agentDefaultModel']
 
 /** Route prefix owning list/create/read/chat/delete. */
 export const THREADS_ROUTE = '/quote-sidechat'
@@ -234,23 +234,31 @@ async function handleChat(ctx, id, req, res) {
     connection: 'keep-alive',
     'x-accel-buffering': 'no',
   })
+  let clientGone = false
   const send = payload => {
-    if (res.writableEnded) return
-    res.write(`data: ${JSON.stringify(payload)}\n\n`)
+    if (clientGone || res.writableEnded) return
+    try {
+      res.write(`data: ${JSON.stringify(payload)}\n\n`)
+    } catch (error) {
+      clientGone = true
+    }
   }
-  const controller = new AbortController()
-  res.on('close', () => { controller.abort() })
+  res.on('close', () => {
+    clientGone = true
+  })
   let accumulated = ''
   let finalText = ''
+  let finishKind = null
+  let streamError = null
   try {
-    for await (const chunk of ctx.llm.stream({ ...request, signal: controller.signal })) {
-      if (controller.signal.aborted) break
+    for await (const chunk of ctx.llm.stream({ ...request })) {
       if (chunk.type === 'text-delta') {
         accumulated += chunk.text
         send({ type: 'delta', text: chunk.text })
       } else if (chunk.type === 'block-end' && chunk.block !== null && chunk.block.type === 'text') {
         finalText = chunk.block.text
       } else if (chunk.type === 'finish') {
+        finishKind = chunk.reason.kind
         if (chunk.reason.kind === 'error') {
           throw new Error(chunk.reason.failure?.message ?? '模型调用失败')
         }
@@ -258,9 +266,8 @@ async function handleChat(ctx, id, req, res) {
       }
     }
   } catch (error) {
-    if (!controller.signal.aborted) {
-      send({ type: 'error', message: error instanceof Error ? error.message : String(error) })
-    }
+    streamError = error instanceof Error ? error.message : String(error)
+    send({ type: 'error', message: streamError })
   }
   const reply = finalText.length > 0 ? finalText : accumulated
   if (reply.length > 0) {
@@ -278,19 +285,29 @@ async function handleChat(ctx, id, req, res) {
         await saveStore(latest)
       }
     } catch (error) {
-      if (ctx.logger?.warn) ctx.logger.warn(`quote-sidechat: could not persist the reply: ${String(error)}`)
+      const message = error instanceof Error ? error.message : String(error)
+      if (ctx.logger?.warn) ctx.logger.warn(`quote-sidechat: could not persist the reply: ${message}`)
     }
     send({ type: 'done', message: assistantMessage })
   } else {
+    if (streamError === null) {
+      send({
+        type: 'error',
+        message: finishKind === 'max-tokens'
+          ? '模型把输出额度用完在思考上了，没有生成正文，请重试。'
+          : '模型没有返回文本，请重试。',
+      })
+    }
     send({ type: 'done', message: null })
   }
-  res.end()
+  if (!clientGone && !res.writableEnded) res.end()
 }
 
 function writeJson(res, status, payload) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
   res.end(JSON.stringify(payload))
 }
+
 
 async function handle(ctx, req, res) {
   try {

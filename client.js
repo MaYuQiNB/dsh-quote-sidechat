@@ -32,8 +32,11 @@ window.__ModuleLoader__.load({
       'pane.placeholder': '只聊这段引用…（Enter 发送，Shift+Enter 换行）',
       'pane.send': '发送',
       'pane.sending': '回复中…',
-      'pane.stop': '停止',
+      'pane.stop': '停止等待',
       'pane.failed': '回复失败：',
+      'pane.retry': '重试',
+      'pane.emptyReply': '模型没有返回内容，请重试。',
+      'pane.badResponse': '副会话接口没有返回流式响应（插件可能未加载）',
       'prompt.intro': '下面这段内容是我从主会话里引用出来的，现在放在这个独立副会话里讨论。',
       'prompt.rules': '只围绕上面的引用内容讨论，不要引入主会话或其他副会话里的无关内容。信息不足时直接说明缺少什么。',
       'prompt.ask': '请先概括这段内容的要点，再问我想深入哪一点。',
@@ -59,8 +62,11 @@ window.__ModuleLoader__.load({
       'pane.placeholder': 'Discuss only this passage… (Enter to send, Shift+Enter for a newline)',
       'pane.send': 'Send',
       'pane.sending': 'Replying…',
-      'pane.stop': 'Stop',
+      'pane.stop': 'Stop waiting',
       'pane.failed': 'Reply failed: ',
+      'pane.retry': 'Retry',
+      'pane.emptyReply': 'The model returned no text. Please retry.',
+      'pane.badResponse': 'The side-branch API did not return a stream (plugin may not be loaded)',
       'prompt.intro': 'The passage below is quoted from the main session, and now moves into this separate side branch for discussion.',
       'prompt.rules': 'Discuss only the quoted passage above, and do not bring in unrelated content from the main session or other branches. If essential information is missing, say what is missing.',
       'prompt.ask': 'First summarize the key points of the passage, then ask which part I want to explore.',
@@ -115,6 +121,8 @@ window.__ModuleLoader__.load({
       '.qss-msg.assistant .qss-bubble{background:var(--dsw-alias-bg-layer-1)}',
       '.qss-cursor{opacity:.6}',
       '.qss-pane-error{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary,#d9534f);padding:4px 12px}',
+      '.qss-retry{margin-left:6px;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:1px 6px;font:inherit;cursor:pointer}',
+      '.qss-retry:hover{opacity:.8}',
       '.qss-composer{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--dsw-alias-border-l1)}',
       '.qss-input{flex:1;min-height:36px;max-height:160px;resize:vertical;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:var(--dsw-font-sm-14);padding:8px 10px;outline:none}',
       '.qss-input:focus{border-color:var(--dsw-alias-brand-primary)}',
@@ -502,10 +510,6 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true }
       }, [threadId])
 
-      React.useEffect(() => () => {
-        if (abortRef.current !== null) abortRef.current.abort()
-      }, [])
-
       React.useEffect(() => {
         const node = scrollerRef.current
         if (node !== null) node.scrollTop = node.scrollHeight
@@ -543,10 +547,16 @@ window.__ModuleLoader__.load({
             const payload = await response.json().catch(() => null)
             throw new Error(payload !== null && typeof payload.message === 'string' ? payload.message : `HTTP ${String(response.status)}`)
           }
+          const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+          if (!contentType.startsWith('text/event-stream')) {
+            const bodyText = await response.text().catch(() => '')
+            throw new Error(`${t('pane.badResponse')}（HTTP ${String(response.status)}，${contentType || '—'}）${bodyText.length === 0 ? '' : `：${bodyText.slice(0, 120)}`}`)
+          }
           const reader = response.body.getReader()
           const decoder = new TextDecoder()
           let buffer = ''
           let assembled = ''
+          let receivedReply = false
           for (;;) {
             const chunk = await reader.read()
             if (chunk.done) break
@@ -568,6 +578,7 @@ window.__ModuleLoader__.load({
                 const finalText = payload.message !== null && typeof payload.message === 'object'
                   && typeof payload.message.text === 'string' ? payload.message.text : assembled
                 if (finalText.length > 0) {
+                  receivedReply = true
                   setThread(current => current === null ? current : {
                     ...current,
                     messages: [...current.messages, { role: 'assistant', text: finalText, time: Date.now() }],
@@ -576,6 +587,9 @@ window.__ModuleLoader__.load({
                 setReply('')
               }
             }
+          }
+          if (!receivedReply && assembled.length === 0 && !controller.signal.aborted) {
+            setError(t('pane.emptyReply'))
           }
         } catch (failure) {
           if (!controller.signal.aborted) {
@@ -632,7 +646,16 @@ window.__ModuleLoader__.load({
               h('div', { className: 'qss-bubble' }, reply, h('span', { className: 'qss-cursor' }, '▍')),
             ),
           ),
-          error === null ? null : h('div', { className: 'qss-pane-error', role: 'status' }, t('pane.failed') + error),
+          error === null ? null : h('div', { className: 'qss-pane-error', role: 'status' },
+            t('pane.failed') + error,
+            thread.messages.length > 0 && thread.messages[thread.messages.length - 1].role === 'user'
+              ? h('button', {
+                type: 'button',
+                className: 'qss-retry',
+                onClick: () => { void streamReply(false, '') },
+              }, t('pane.retry'))
+              : null,
+          ),
           h('div', { className: 'qss-composer' },
             h('textarea', {
               className: 'qss-input',

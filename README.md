@@ -9,7 +9,7 @@
 - **开副会话**：划选文字 → 浮层出现「引用文本」和「开副会话」；后者把这段引用登记成一个独立分支。
 - **默认收起**：分支只藏在标题栏右侧的「副会话 N ▾」开关里；点开关才把各个副会话以列表展开，点某一项才在右侧分栏显示讨论，再点同一项收起。
 - **互相独立**：每个分支只带自己的历史和这段引用，不带主会话上下文。
-- **流式回复**：右侧面板里可以继续追问，回复逐字流式显示，可随时「停止」。
+- **流式回复**：右侧面板里可以继续追问，回复逐字流式显示；点「停止等待」只停止当前显示，回复仍会在后台完成，重开面板就能看到完整结果。
 - **彻底删除**：列表项右侧的 × 两步确认后，线程和面板一起消失。
 
 ## 安装
@@ -65,7 +65,8 @@ Requires the shipped `@deepseek-ai/dsh-message-quotes` surface and the right sid
 1. Select text in any conversation message.
 2. Click **Open branch** in the floating surface (next to **Quote text**). This only adds the branch behind the collapsed **Branches** toggle.
 3. Click the **Branches N** toggle in the header to expand the branch list; click an entry to show its discussion in the right pane (the first reply is generated automatically). Click the same entry again to hide it.
-4. Each list row has a **×** that deletes the branch after a confirmation step.
+4. Replies stream into the pane; **Stop waiting** only stops the display, and the reply still completes in the background so reopening the pane shows it.
+5. Each list row has a **×** that deletes the branch after a confirmation step.
 
 ### Limitations
 

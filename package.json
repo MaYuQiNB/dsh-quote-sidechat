@@ -1,6 +1,6 @@
 {
   "name": "dsh-quote-sidechat",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Quote conversation text into an isolated side-branch discussion in the DSH right pane, with a collapsed branch list, without creating tasks or subagent records.",
   "type": "module",
   "main": "index.js",
