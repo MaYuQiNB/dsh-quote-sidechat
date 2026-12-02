@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Quote side sessions">
+  <path d="M14 8h20a10 10 0 0 1 10 10v8a10 10 0 0 1-10 10H24l-8 7v-7.4A10 10 0 0 1 8 26v-8A10 10 0 0 1 14 8z" fill="#2f6fed"/>
+  <rect x="14" y="16" width="7" height="4" rx="2" fill="#ffffff"/>
+  <rect x="23" y="16" width="7" height="4" rx="2" fill="#ffffff"/>
+  <path d="M14 20h7v3.6L14 28z" fill="#ffffff"/>
+  <path d="M23 20h7v3.6L23 28z" fill="#ffffff"/>
+  <path d="M36 24h16a8 8 0 0 1 8 8v6a8 8 0 0 1-8 8h-6l-6 6v-6h-4a8 8 0 0 1-8-8v-6a8 8 0 0 1 8-8z" fill="#aac7ff"/>
+  <circle cx="38" cy="35" r="2.6" fill="#ffffff"/>
+  <circle cx="46" cy="35" r="2.6" fill="#ffffff"/>
+  <circle cx="54" cy="35" r="2.6" fill="#ffffff"/>
+</svg>

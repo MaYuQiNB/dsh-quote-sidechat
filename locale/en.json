@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Quote side branches",
+    "description": "Quote text and click Open branch: the branch is added behind a collapsed Branches toggle in the header. Click the toggle to expand the list of side branches; click one to show its discussion in the right pane, click again to hide. Branches create no DSH Session or task and never appear in the task list or subagent catalog. Each list row has a × that deletes it completely.",
+    "detail": "README.md"
+  }
+}
